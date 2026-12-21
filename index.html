@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+<link rel="manifest" href="./manifest.json">
+<title>メモ帳</title>
+<style>
+:root{
+  --hl:#0f766e;--hr:#0369a1;--bg:#f1f5f9;--card:#ffffff;--inp:#f8fafc;
+  --txt:#0f172a;--mut:#64748b;--brd:#e2e8f0;--acc:#0f766e;
+  --ok:#059669;--warn:#d97706;--bad:#dc2626;--rad:14px;--fs:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;font-size:var(--fs);line-height:1.45}
+body{min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* Curtain */
+#curtain{position:fixed;inset:0;background:#020617;z-index:9999;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;letter-spacing:.08em}
+
+/* Lock & Setup */
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(160deg,var(--bg),color-mix(in srgb,var(--acc) 10%,var(--bg)))}
+.gate-card{width:100%;max-width:440px;background:var(--card);border:1px solid var(--brd);border-radius:calc(var(--rad) + 4px);padding:24px;box-shadow:0 12px 32px rgba(15,23,42,.08)}
+.gate-icon{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--hl),var(--hr));display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;margin-bottom:12px}
+.gate-card h1{margin:0 0 4px;font-size:20px}
+.gate-sub{margin:0 0 18px;color:var(--mut);font-size:12.5px}
+
+/* App Shell */
+header.top{position:sticky;top:0;z-index:40;background:linear-gradient(135deg,var(--hl),var(--hr));color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+header.top .ttl{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-btns{display:flex;gap:6px;flex-shrink:0}
+.tbtn{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:10px;padding:5px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+.tbtn:active{transform:scale(.97)}
+
+main#view{max-width:880px;margin:0 auto;padding:12px 12px calc(78px + env(safe-area-inset-bottom))}
+nav.bnav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:var(--card);border-top:1px solid var(--brd);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.bnav button{background:none;border:0;padding:8px 2px;font-size:11px;color:var(--mut);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.bnav button .ic{font-size:17px;line-height:1.1}
+nav.bnav button.on{color:var(--acc);font-weight:700}
+
+/* Components */
+.card{background:var(--card);border:1px solid var(--brd);border-radius:var(--rad);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:14.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h3{margin:14px 0 8px;font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:640px){.grid4{grid-template-columns:repeat(4,1fr)}}
+
+.kpi{background:var(--inp);border:1px solid var(--brd);border-radius:calc(var(--rad) - 2px);padding:10px 12px}
+.kpi .lbl{font-size:11px;color:var(--mut)}
+.kpi .val{font-size:18px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi.ok .val{color:var(--ok)}.kpi.warn .val{color:var(--warn)}.kpi.bad .val{color:var(--bad)}
+
+label.fld{display:block;font-size:12px;color:var(--mut);margin-bottom:8px}
+label.fld > span.fl{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;gap:6px}
+input[type=text],input[type=password],input[type=number],input[type=month],select,textarea{
+  width:100%;background:var(--inp);border:1px solid var(--brd);border-radius:10px;padding:9px 10px;outline:none
+}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=color]{width:42px;height:32px;padding:2px;border:1px solid var(--brd);border-radius:8px;background:var(--inp);cursor:pointer}
+.chk{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:6px 0;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--acc)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;font-size:13px}
+.btn.full{width:100%}
+.btn.sub{background:var(--inp);color:var(--txt);border:1px solid var(--brd)}
+.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}.btn.warn{background:var(--warn)}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+.msg{padding:9px 11px;border-radius:10px;font-size:12.5px;margin:8px 0;border:1px solid var(--brd);background:var(--inp)}
+.msg.ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 10%,var(--card));color:var(--ok)}
+.msg.warn{border-color:color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 10%,var(--card));color:var(--warn)}
+.msg.bad{border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 10%,var(--card));color:var(--bad)}
+
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11.5px;border:1px solid var(--brd);background:var(--inp);cursor:pointer;color:var(--mut)}
+.chip.on{color:var(--txt);border-color:var(--acc);font-weight:600;background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.badge{font-size:11px;padding:2px 7px;border-radius:999px;font-weight:600;background:var(--inp);border:1px solid var(--brd)}
+.badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}.badge.warn{color:var(--warn)}
+
+.tbl-wrap{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tbl th,table.tbl td{padding:7px 6px;border-bottom:1px solid var(--brd);text-align:left;vertical-align:middle}
+table.tbl th{color:var(--mut);font-weight:600;font-size:11.5px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.item{border:1px solid var(--brd);border-radius:10px;padding:9px 10px;margin-bottom:8px;background:var(--inp)}
+.color-row{display:grid;grid-template-columns:1fr auto 84px;gap:8px;align-items:center;margin-bottom:6px;font-size:12px}
+.preset{padding:8px;border-radius:10px;border:2px solid var(--brd);background:var(--inp);cursor:pointer;font-size:11.5px;font-weight:600;text-align:center}
+.preset.on{border-color:var(--acc)}
+.swatch{display:flex;height:14px;border-radius:5px;overflow:hidden;margin-bottom:5px}
+.swatch i{flex:1;display:block}
+.svgbox{width:100%;overflow:hidden;border-radius:10px}
+.svgbox svg{width:100%;height:auto;display:block}
+.mut{color:var(--mut);font-size:12px}
+.sep{height:1px;background:var(--brd);margin:12px 0}
+.linkbtn{background:none;border:0;color:var(--mut);font-size:12px;text-decoration:underline;cursor:pointer;padding:4px}
+.toast{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;z-index:9000;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<div id="curtain" class="hidden">LOCKED</div>
+<div id="gate"></div>
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="ttl" id="hdr-title"></div>
+    <div class="top-btns">
+      <button class="tbtn" id="btn-stealth">👁 隠す</button>
+      <button class="tbtn" id="btn-lock">🔒 ロック</button>
+    </div>
+  </header>
+  <main id="view"></main>
+  <nav class="bnav" id="bnav"></nav>
+</div>
+
+<script>
+(()=>{
+'use strict';
+
+/* ========= Constants & Utilities ========= */
+const VAULT_KEY = 'mv3_vault';
+const LOCK_KEY  = 'mv3_lockout';
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const hexOk = v => /^#[0-9a-fA-F]{6}$/.test(String(v||''));
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const uid = () => Array.from(rand(6), b => b.toString(16).padStart(2,'0')).join('');
+
+function b64e(buf){
+  const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = ''; for(let i=0;i<u.length;i+=4096) s += String.fromCharCode(...u.subarray(i,i+4096));
+  return btoa(s);
+}
+function b64d(str){
+  const bin = atob(str); const u = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+const b64ue = buf => b64e(buf).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64ud = s => b64d(s.replace(/-/g,'+').replace(/_/g,'/') + '='.repeat((4 - s.length % 4) % 4));
+
+function isDarkHex(h){
+  if(!hexOk(h)) return false;
+  const r = parseInt(h.slice(1,3),16), g = parseInt(h.slice(3,5),16), b = parseInt(h.slice(5,7),16);
+  return (0.299*r + 0.587*g + 0.114*b) < 128;
+}
+
+function toast(msg){
+  const old = document.querySelector('.toast'); if(old) old.remove();
+  const el = document.createElement('div'); el.className='toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(()=>el.remove(), 2400);
+}
+
+/* ========= Security Environment Checks ========= */
+const hasCrypto = !!(window.crypto && crypto.subtle);
+const isIpHost = /^(\d{1,3}\.){3}\d{1,3}$/.test(location.hostname) || location.hostname.startsWith('[');
+const canPasskey = hasCrypto && window.isSecureContext && !!window.PublicKeyCredential && location.protocol !== 'file:' && !isIpHost;
+
+function getLockout(){
+  try { return JSON.parse(localStorage.getItem(LOCK_KEY) || '{"fails":0,"until":0}'); }
+  catch { return { fails:0, until:0 }; }
+}
+function setLockout(obj){ localStorage.setItem(LOCK_KEY, JSON.stringify(obj)); }
+function lockoutSecs(f){
+  if(f < 5) return 0;
+  return [30, 60, 300, 900, 1800, 3600][Math.min(f - 5, 5)];
+}
+function getEnv(){
+  try { return JSON.parse(localStorage.getItem(VAULT_KEY) || 'null'); }
+  catch { return null; }
+}
+function setEnv(env){ localStorage.setItem(VAULT_KEY, JSON.stringify(env)); }
+
+/* ========= Cryptography (Dual-Lock DEK + WebAuthn PRF) ========= */
+async function derivePwKek(password, salt, iter){
+  const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations: iter, hash:'SHA-256' },
+    base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+  );
+}
+async function derivePrfKek(prfBytes, hkdfSalt){
+  const ikm = await crypto.subtle.importKey('raw', prfBytes, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'HKDF', hash:'SHA-256', salt: hkdfSalt, info: enc.encode('money-vault-v3-prf-kek') },
+    ikm, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+  );
+}
+async function wrapDek(dek, kek){
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', dek));
+  const iv = rand(12);
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, kek, raw);
+  raw.fill(0);
+  return { iv: b64e(iv), wrappedDek: b64e(ct) };
+}
+async function unwrapDek(slot, kek){
+  const raw = new Uint8Array(await crypto.subtle.decrypt(
+    { name:'AES-GCM', iv: b64d(slot.iv) }, kek, b64d(slot.wrappedDek)
+  ));
+  const dek = await crypto.subtle.importKey('raw', raw, { name:'AES-GCM' }, true, ['encrypt','decrypt']);
+  raw.fill(0);
+  return dek;
+}
+async function encryptJson(dek, obj){
+  const iv = rand(12);
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, dek, enc.encode(JSON.stringify(obj)));
+  return { dataIv: b64e(iv), ciphertext: b64e(ct) };
+}
+async function decryptJson(dek, dataIv, ciphertext){
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64d(dataIv) }, dek, b64d(ciphertext));
+  return JSON.parse(dec.decode(pt));
+}
+
+async function createVaultEnvelope(password, iter, data){
+  const dek = await crypto.subtle.generateKey({ name:'AES-GCM', length:256 }, true, ['encrypt','decrypt']);
+  const pwSalt = rand(16);
+  const pwKek = await derivePwKek(password, pwSalt, iter);
+  const pwWrapped = await wrapDek(dek, pwKek);
+  const encData = await encryptJson(dek, data);
+  const env = {
+    v: 3, iter,
+    pw: { salt: b64e(pwSalt), iv: pwWrapped.iv, wrappedDek: pwWrapped.wrappedDek },
+    passkeys: [],
+    camo: { title: data.sec.camouflageTitle, heading: data.sec.lockHeading, sub: data.sec.lockSub },
+    autoWipe: !!data.sec.wipeOn10Fails,
+    dataIv: encData.dataIv,
+    ciphertext: encData.ciphertext
+  };
+  return { env, dek };
+}
+
+async function exportEncBackup(data, password, iter){
+  const salt = rand(16), iv = rand(12);
+  const kek = await derivePwKek(password, salt, iter);
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, kek, enc.encode(JSON.stringify(data)));
+  return { format:'money-vault-enc-v3', iter, salt:b64e(salt), iv:b64e(iv), ciphertext:b64e(ct) };
+}
+async function importEncBackup(obj, password){
+  const salt = obj.salt, iv = obj.iv, ct = obj.ciphertext || obj.data, iter = num(obj.iter || obj.iterations || 600000);
+  if(!salt || !iv || !ct) throw new Error('バックアップ形式が不正です');
+  const kek = await derivePwKek(password, b64d(salt), iter);
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:b64d(iv) }, kek, b64d(ct));
+  return JSON.parse(dec.decode(pt));
+}
+
+async function registerPasskey(label, platformOnly){
+  if(!canPasskey) throw new Error('このURL・環境ではパスキーを利用できません（HTTPS または localhost で開いてください）');
+  const env = getEnv(); if(!env || !sessionDek) throw new Error('ロック解除後に実行してください');
+  const prfSalt = rand(32);
+  const opts = {
+    challenge: rand(32),
+    rp: { name: env.camo?.title || 'Personal Vault', id: location.hostname },
+    user: { id: rand(16), name: 'vault-owner', displayName: 'Vault Owner' },
+    pubKeyCredParams: [{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
+    authenticatorSelection: { residentKey:'preferred', userVerification:'required' },
+    timeout: 60000,
+    extensions: { prf: { eval: { first: prfSalt } } }
+  };
+  if(platformOnly) opts.authenticatorSelection.authenticatorAttachment = 'platform';
+
+  authInProgress = true;
+  try {
+    const cred = await navigator.credentials.create({ publicKey: opts });
+    if(!cred) throw new Error('登録がキャンセルされました');
+    const ext = cred.getClientExtensionResults();
+    if(!ext.prf || !ext.prf.enabled){
+      throw new Error('お使いのブラウザ／認証器は WebAuthn PRF拡張に非対応です（パスワード解除をご利用ください）');
+    }
+    const credId = new Uint8Array(cred.rawId);
+    let prfOut = ext.prf.results && ext.prf.results.first;
+    if(!prfOut){
+      const asr = await navigator.credentials.get({
+        publicKey: {
+          challenge: rand(32),
+          rpId: location.hostname,
+          allowCredentials: [{ type:'public-key', id: credId }],
+          userVerification: 'required',
+          timeout: 60000,
+          extensions: { prf: { eval: { first: prfSalt } } }
+        }
+      });
+      prfOut = asr && asr.getClientExtensionResults().prf?.results?.first;
+    }
+    if(!prfOut || prfOut.byteLength < 16){
+      throw new Error('認証器からPRF鍵を取得できませんでした（パスワード解除をご利用ください）');
+    }
+    const prfBytes = new Uint8Array(prfOut);
+    const hkdfSalt = rand(32);
+    const kek = await derivePrfKek(prfBytes, hkdfSalt);
+    prfBytes.fill(0);
+    const w = await wrapDek(sessionDek, kek);
+    const slot = {
+      id: b64ue(credId),
+      label: (label || '指紋パスキー').trim().slice(0, 32),
+      prfSalt: b64e(prfSalt),
+      hkdfSalt: b64e(hkdfSalt),
+      iv: w.iv,
+      wrappedDek: w.wrappedDek,
+      createdAt: new Date().toISOString()
+    };
+    env.passkeys = (env.passkeys || []).filter(p => p.id !== slot.id);
+    env.passkeys.push(slot);
+    setEnv(env);
+    return slot;
+  } finally {
+    authInProgress = false;
+  }
+}
+
+async function unlockWithPasskey(){
+  const env = getEnv();
+  if(!env || !env.passkeys || !env.passkeys.length) throw new Error('パスキーが未登録です');
+  if(!canPasskey) throw new Error('HTTPS または localhost 環境で開いてください');
+  const prfExt = env.passkeys.length === 1
+    ? { eval: { first: b64d(env.passkeys[0].prfSalt) } }
+    : { evalByCredential: Object.fromEntries(env.passkeys.map(p => [p.id, { first: b64d(p.prfSalt) }])) };
+
+  authInProgress = true;
+  try {
+    const asr = await navigator.credentials.get({
+      publicKey: {
+        challenge: rand(32),
+        rpId: location.hostname,
+        allowCredentials: env.passkeys.map(p => ({ type:'public-key', id: b64ud(p.id) })),
+        userVerification: 'required',
+        timeout: 60000,
+        extensions: { prf: prfExt }
+      }
+    });
+    if(!asr) throw new Error('キャンセルされました');
+    const id = b64ue(asr.rawId);
+    const slot = env.passkeys.find(p => p.id === id);
+    if(!slot) throw new Error('登録済みパスキーと一致しません');
+    const prfOut = asr.getClientExtensionResults().prf?.results?.first;
+    if(!prfOut) throw new Error('PRF鍵が取得できませんでした（パスワードで解除してください）');
+    const prfBytes = new Uint8Array(prfOut);
+    const kek = await derivePrfKek(prfBytes, b64d(slot.hkdfSalt));
+    prfBytes.fill(0);
+    const dek = await unwrapDek(slot, kek);
+    const data = await decryptJson(dek, env.dataIv, env.ciphertext);
+    return { dek, data };
+  } finally {
+    authInProgress = false;
+  }
+}
+
+/* ========= Themes, Defaults & Clean Schema (Zero Personal Data) ========= */
+const THEMES = {
+  teal:   { name:'ティール',   c:{ hl:'#0f766e',hr:'#0369a1',bg:'#f1f5f9',card:'#ffffff',inp:'#f8fafc',txt:'#0f172a',mut:'#64748b',brd:'#e2e8f0',acc:'#0f766e',ok:'#059669',warn:'#d97706',bad:'#dc2626' }, l:['#0f766e','#2563eb','#ea580c','#64748b'], b:['#334155','#e11d48','#7c3aed','#f59e0b','#10b981'], nl:'#0f172a' },
+  dark:   { name:'ダーク深夜', c:{ hl:'#0f172a',hr:'#1e293b',bg:'#020617',card:'#0f172a',inp:'#1e293b',txt:'#f1f5f9',mut:'#94a3b8',brd:'#334155',acc:'#14b8a6',ok:'#34d399',warn:'#fbbf24',bad:'#f87171' }, l:['#2dd4bf','#60a5fa','#fb923c','#94a3b8'], b:['#64748b','#f43f5e','#a78bfa','#fbbf24','#34d399'], nl:'#f8fafc' },
+  ocean:  { name:'オーシャン', c:{ hl:'#0284c7',hr:'#1d4ed8',bg:'#eff6ff',card:'#ffffff',inp:'#f8fbff',txt:'#0f172a',mut:'#475569',brd:'#dbeafe',acc:'#0284c7',ok:'#0d9488',warn:'#d97706',bad:'#e11d48' }, l:['#0284c7','#4f46e5','#f97316','#64748b'], b:['#1e3a8a','#e11d48','#6366f1','#f59e0b','#0d9488'], nl:'#0f172a' },
+  forest: { name:'フォレスト', c:{ hl:'#166534',hr:'#0f766e',bg:'#f0fdf4',card:'#ffffff',inp:'#f7fef9',txt:'#14261c',mut:'#4b6355',brd:'#d1fae5',acc:'#15803d',ok:'#059669',warn:'#ca8a04',bad:'#dc2626' }, l:['#15803d','#0d9488','#d97706','#64748b'], b:['#14532d','#dc2626','#0284c7','#d97706','#10b981'], nl:'#14261c' },
+  sunset: { name:'サンセット', c:{ hl:'#c2410c',hr:'#be123c',bg:'#fff7ed',card:'#ffffff',inp:'#fffaf5',txt:'#29150b',mut:'#7c5c4a',brd:'#fed7aa',acc:'#ea580c',ok:'#059669',warn:'#b45309',bad:'#be123c' }, l:['#ea580c','#be123c','#7c3aed','#78716c'], b:['#431407','#e11d48','#9333ea','#f59e0b','#10b981'], nl:'#29150b' },
+  mono:   { name:'モノクロ',   c:{ hl:'#18181b',hr:'#3f3f46',bg:'#f4f4f5',card:'#ffffff',inp:'#fafafa',txt:'#18181b',mut:'#71717a',brd:'#e4e4e7',acc:'#18181b',ok:'#16a34a',warn:'#ca8a04',bad:'#dc2626' }, l:['#18181b','#52525b','#a1a1aa','#d4d4d8'], b:['#27272a','#52525b','#71717a','#a1a1aa','#16a34a'], nl:'#18181b' }
+};
+
+function defaultUi(){
+  const t = THEMES.teal;
+  return {
+    theme:'teal', radius:14, fontScale:1,
+    colors: { ...t.c },
+    chart: {
+      lines: [
+        { color:t.l[0], width:2.5, dash:'solid' },
+        { color:t.l[1], width:2.2, dash:'solid' },
+        { color:t.l[2], width:2.0, dash:'solid' },
+        { color:t.l[3], width:1.8, dash:'dash' }
+      ],
+      defenseOpacity: 0.14, actualColor:'#7c3aed', cursorColor:'#64748b',
+      bg:'', showGrid:true, showLabels:true,
+      bars: [...t.b], netLine: t.nl,
+      incLow:'#0284c7', incHigh:'#7dd3fc', incRef:'#e11d48', baseLine:'#0f766e'
+    }
+  };
+}
+function defaultLabels(){
+  return {
+    appTitle:'マネープラン', unit:'円',
+    tabs:['ホーム','試算','実績','固定費','年収','設定'],
+    scenarios:['標準B','現実B','厳しめB','参考A'],
+    kpis:['開始残高','期間最低','最終残高','防衛ライン差'],
+    charts:['現金残高の推移','毎月の収支バランス','10年年収推移'],
+    defenseLabel:'防衛ライン', actualLabel:'実績',
+    bars:['固定費','分割払','積立投資','変動費','余力/住居枠']
+  };
+}
+function defaultMonths(){
+  const out = []; let y = 2026, m = 12;
+  for(let i=0;i<16;i++){ out.push(`${y}/${String(m).padStart(2,'0')}`); m++; if(m>12){m=1;y++;} }
+  return out;
+}
+function defaultState(){
+  return {
+    months: defaultMonths(),
+    p: {
+      startCash: 0, startBonusNet: 0,
+      monthlyNet: 0, monthlyNetStrict: 0,
+      variableMonthly: 0, realVarAdd: 0, miscAnnual: 0,
+      nisa: 0, ideco: 0, defenseLine: 500000,
+      summerBonusMonth: '2027/06', summerBonusNet: 0,
+      winterBonusMonth: '2027/12', winterBonusNet: 0,
+      fuelAllowanceNet: 0,
+      houseMonthB: '2028/03', houseCost: 0, houseCostExtra: 0,
+      moveInCost: 0, moveInCostStrict: 0,
+      houseMonthA: '2027/10', overlapMonthly: 0
+    },
+    fixed: [],         // { id, name, amount, keepAfterMove }
+    installments: [],  // { id, name, amount, start, end }
+    events: [],        // { id, month, name, type:'in'|'out', amount, active:true, done:false }
+    actuals: {},       // { '2026/12': { balance: null, memo: '' } }
+    income: {
+      startYear: 2027, years: 10, baseStart: 0,
+      allowanceMonthly: 0, fuelAnnual: 0,
+      bonusMonthsLow: 5.5, bonusMonthsHigh: 6.0, bonusRef: 4.7,
+      promoYear: 0, promoFromBase: 0, promoDiff: 5500,
+      steps: [{ label:'区間1', count:10, diff:5000 }, { label:'区間2', count:10, diff:4000 }]
+    },
+    sec: {
+      autoLockMin: 3, tabLockSec: 10, blurCurtain: true,
+      stealthOnUnlock: false, wipeOn10Fails: false,
+      camouflageTitle:'メモ帳', lockHeading:'ロック中', lockSub:'本人確認でロックを解除'
+    },
+    ui: defaultUi(),
+    labels: defaultLabels()
+  };
+}
+
+function mergeState(raw){
+  const d = defaultState();
+  if(!raw || typeof raw !== 'object') return d;
+  const s = {
+    months: Array.isArray(raw.months) && raw.months.length >= 2 ? raw.months.map(String) : d.months,
+    p: { ...d.p, ...(raw.p || {}) },
+    fixed: Array.isArray(raw.fixed) ? raw.fixed.map(x=>({ id:x.id||uid(), name:String(x.name||''), amount:num(x.amount), keepAfterMove:!!x.keepAfterMove })) : [],
+    installments: Array.isArray(raw.installments) ? raw.installments.map(x=>({ id:x.id||uid(), name:String(x.name||''), amount:num(x.amount), start:String(x.start||'2027/01'), end:String(x.end||'2027/12') })) : [],
+    events: Array.isArray(raw.events) ? raw.events.map(x=>({ id:x.id||uid(), month:String(x.month||'2027/01'), name:String(x.name||''), type:x.type==='in'?'in':'out', amount:num(x.amount), active:x.active!==false, done:!!x.done })) : [],
+    actuals: (raw.actuals && typeof raw.actuals === 'object') ? raw.actuals : {},
+    income: { ...d.income, ...(raw.income || {}) },
+    sec: { ...d.sec, ...(raw.sec || {}) },
+    ui: {
+      ...d.ui, ...(raw.ui || {}),
+      colors: { ...d.ui.colors, ...(raw.ui?.colors || {}) },
+      chart: {
+        ...d.ui.chart, ...(raw.ui?.chart || {}),
+        lines: (Array.isArray(raw.ui?.chart?.lines) && raw.ui.chart.lines.length===4) ? raw.ui.chart.lines.map((l,i)=>({ ...d.ui.chart.lines[i], ...l })) : d.ui.chart.lines,
+        bars: (Array.isArray(raw.ui?.chart?.bars) && raw.ui.chart.bars.length===5) ? raw.ui.chart.bars : d.ui.chart.bars
+      }
+    },
+    labels: { ...d.labels, ...(raw.labels || {}) }
+  };
+  if(!Array.isArray(s.income.steps) || !s.income.steps.length) s.income.steps = d.income.steps;
+  return s;
+}
+
+/* ========= Runtime Session State (RAM only) ========= */
+let sessionDek = null;
+let state = null;
+let tab = 0;
+let stealth = false;
+let visSeries = [true, true, true, true];
+let selIdx = -1;
+let authInProgress = false;
+let lastActivity = Date.now();
+let hiddenAt = 0;
+let saveTimer = null;
+let tickTimer = null;
+
+function fmt(n, sign=false){
+  if(stealth) return '••••••';
+  const v = Math.round(num(n));
+  const s = (sign && v > 0 ? '+' : '') + v.toLocaleString('ja-JP');
+  return s + (state?.labels?.unit ?? '円');
+}
+function fmtMan(n){
+  if(stealth) return '••••';
+  return (num(n)/10000).toFixed(1) + '万';
+}
+
+function applyUI(){
+  if(!state) return;
+  const r = document.documentElement.style;
+  const c = state.ui.colors;
+  for(const [k,v] of Object.entries(c)){ if(hexOk(v)) r.setProperty('--'+k, v); }
+  r.setProperty('--rad', Math.max(4, Math.min(28, num(state.ui.radius||14))) + 'px');
+  r.setProperty('--fs', Math.max(12, Math.min(18, 14 * num(state.ui.fontScale||1))) + 'px');
+  const tc = document.querySelector('meta[name="theme-color"]'); if(tc && hexOk(c.hl)) tc.content = c.hl;
+  document.title = state.labels.appTitle || 'マネープラン';
+  document.getElementById('hdr-title').textContent = state.labels.appTitle || 'マネープラン';
+  document.getElementById('btn-stealth').textContent = stealth ? '👁 表示' : '👁 隠す';
+}
+
+async function saveVaultNow(){
+  if(!sessionDek || !state) return;
+  const env = getEnv(); if(!env) return;
+  const encData = await encryptJson(sessionDek, state);
+  env.dataIv = encData.dataIv;
+  env.ciphertext = encData.ciphertext;
+  env.camo = { title: state.sec.camouflageTitle||'メモ帳', heading: state.sec.lockHeading||'ロック中', sub: state.sec.lockSub||'本人確認でロックを解除' };
+  env.autoWipe = !!state.sec.wipeOn10Fails;
+  setEnv(env);
+}
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{ saveVaultNow().catch(e=>toast('保存失敗: '+e.message)); }, 150);
+}
+
+/* ========= Financial Projection Engine ========= */
+function calcAll(s){
+  const p = s.p, ms = s.months;
+  const fixedTotal = s.fixed.reduce((a,x)=>a+num(x.amount), 0);
+  const fixedKeep  = s.fixed.filter(x=>x.keepAfterMove).reduce((a,x)=>a+num(x.amount), 0);
+  const instAt = m => s.installments.filter(x=>x.start<=m && m<=x.end).reduce((a,x)=>a+num(x.amount), 0);
+  const evAt = m => s.events.filter(x=>x.active!==false && x.month===m).reduce((a,x)=>a+(x.type==='in'?num(x.amount):-num(x.amount)), 0);
+
+  const startBal = num(p.startCash) + num(p.startBonusNet);
+  const run = mode => {
+    const out = [startBal];
+    let bal = startBal, min = startBal, minIdx = 0;
+    for(let i=1;i<ms.length;i++){
+      const m = ms[i];
+      const net = mode==='strictB' ? (num(p.monthlyNetStrict)||num(p.monthlyNet)) : num(p.monthlyNet);
+      const varM = mode==='stdB' ? num(p.variableMonthly) : num(p.variableMonthly) + num(p.realVarAdd) + num(p.miscAnnual)/12;
+      const moveDone = (mode==='refA' ? m > p.houseMonthA : m > p.houseMonthB);
+      let flow = net - (moveDone ? fixedKeep : fixedTotal) - num(p.nisa) - num(p.ideco) - instAt(m) - varM + evAt(m);
+      if(m === p.summerBonusMonth) flow += num(p.summerBonusNet);
+      if(m === p.winterBonusMonth) flow += num(p.winterBonusNet) + num(p.fuelAllowanceNet);
+      if(mode==='refA'){
+        if(m === p.houseMonthA) flow -= num(p.houseCost);
+        if(m > p.houseMonthA && m <= p.houseMonthB) flow -= num(p.overlapMonthly);
+        if(m === p.houseMonthB) flow -= num(p.moveInCost);
+      } else {
+        if(m === p.houseMonthB){
+          flow -= num(p.houseCost) + (mode==='strictB' ? num(p.houseCostExtra)+num(p.moveInCostStrict) : num(p.moveInCost));
+        }
+      }
+      bal += flow; out.push(bal);
+      if(bal < min){ min = bal; minIdx = i; }
+    }
+    return { arr: out, min, minIdx, end: out[out.length-1] };
+  };
+  const series = [run('stdB'), run('realB'), run('strictB'), run('refA')];
+
+  // Monthly Before/After stages
+  const instVals = ms.slice(1).map(m => ({ m, v: instAt(m) }));
+  const uniqueInst = [...new Set(instVals.map(x=>x.v))].sort((a,b)=>b-a);
+  const stages = [];
+  uniqueInst.slice(0,3).forEach(v => {
+    const first = instVals.find(x=>x.v===v);
+    if(first) stages.push({ lbl: v>0?`${first.m.slice(2)} (${fmtMan(v)})`:first.m.slice(2), fixed:fixedTotal, inst:v, inv:num(p.nisa)+num(p.ideco), varM:num(p.variableMonthly), after:false });
+  });
+  stages.push({ lbl:'引越後', fixed:fixedKeep, inst:0, inv:num(p.nisa)+num(p.ideco), varM:num(p.variableMonthly), after:true });
+
+  // 10-year income
+  const inc = s.income, yrs = Math.max(1, Math.min(20, num(inc.years)||10));
+  const incomeRows = [];
+  let base = num(inc.baseStart);
+  let stepIdx = 0;
+  for(let i=0;i<yrs;i++){
+    const yr = num(inc.startYear) + i;
+    if(i > 0){
+      if(num(inc.promoYear) > 0 && yr >= num(inc.promoYear)){
+        if(yr === num(inc.promoYear) && num(inc.promoFromBase) > base) base = num(inc.promoFromBase);
+        else base += num(inc.promoDiff);
+      } else {
+        let acc = 0, incStep = 0;
+        for(const st of inc.steps){
+          if(stepIdx < acc + num(st.count)){ incStep = num(st.diff); break; }
+          acc += num(st.count);
+        }
+        base += incStep; stepIdx++;
+      }
+    }
+    const fixedYr = (base + num(inc.allowanceMonthly))*12 + num(inc.fuelAnnual);
+    incomeRows.push({
+      year: yr, base,
+      low: fixedYr + base * num(inc.bonusMonthsLow),
+      high: fixedYr + base * num(inc.bonusMonthsHigh),
+      ref: fixedYr + base * num(inc.bonusRef)
+    });
+  }
+  return { series, fixedTotal, fixedKeep, instAt, evAt, startBal, stages, incomeRows };
+}
+
+/* ========= SVG Charts ========= */
+const dashAttr = d => d==='dash' ? 'stroke-dasharray="7 5"' : d==='dot' ? 'stroke-dasharray="2 4"' : '';
+
+function svgLineChart(s, calc){
+  const W=680, H=280, P={l:54,r:18,t:20,b:34}, pw=W-P.l-P.r, ph=H-P.t-P.b;
+  const ch = s.ui.chart, c = s.ui.colors, dark = isDarkHex(ch.bg||c.card);
+  const bg = hexOk(ch.bg) ? ch.bg : c.card;
+  const txtCol = dark ? '#cbd5e1' : '#475569';
+  const gridCol = dark ? '#334155' : '#e2e8f0';
+  const ms = s.months, n = ms.length;
+
+  let vals = [0, num(s.p.defenseLine)];
+  calc.series.forEach((sr,si)=>{ if(visSeries[si]) vals.push(...sr.arr); });
+  ms.forEach(m=>{ const a=s.actuals[m]; if(a && a.balance!=='' && a.balance!=null) vals.push(num(a.balance)); });
+  let yMin = Math.min(...vals), yMax = Math.max(...vals);
+  if(yMax - yMin < 100000){ yMax = yMin + 100000; }
+  const pad = (yMax - yMin) * 0.09; yMin = Math.min(0, yMin - pad*0.4); yMax += pad;
+  const x = i => P.l + (n<=1 ? pw/2 : i * pw / (n-1));
+  const y = v => P.t + ph - ((v - yMin) / (yMax - yMin)) * ph;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect width="${W}" height="${H}" rx="10" fill="${bg}"/>`;
+  if(ch.showGrid){
+    for(let k=0;k<=4;k++){
+      const gv = yMin + (yMax-yMin)*k/4, gy = y(gv);
+      svg += `<line x1="${P.l}" y1="${gy}" x2="${W-P.r}" y2="${gy}" stroke="${gridCol}" stroke-width="1"/>`;
+      svg += `<text x="${P.l-6}" y="${gy+4}" text-anchor="end" font-size="10" fill="${txtCol}">${esc(fmtMan(gv))}</text>`;
+    }
+  }
+  const dy = y(num(s.p.defenseLine));
+  if(num(s.p.defenseLine) > 0 && dy < P.t+ph){
+    const dh = Math.max(0, P.t+ph - dy);
+    svg += `<rect x="${P.l}" y="${Math.max(P.t,dy)}" width="${pw}" height="${dh}" fill="${c.warn}" fill-opacity="${num(ch.defenseOpacity||0.14)}"/>`;
+    svg += `<line x1="${P.l}" y1="${dy}" x2="${W-P.r}" y2="${dy}" stroke="${c.warn}" stroke-dasharray="4 4" stroke-width="1.2"/>`;
+    svg += `<text x="${P.l+6}" y="${Math.max(P.t+11,dy-4)}" font-size="9.5" fill="${c.warn}" font-weight="600">${esc(s.labels.defenseLabel)} ${esc(fmtMan(s.p.defenseLine))}</text>`;
+  }
+  // X labels
+  const step = n > 12 ? 2 : 1;
+  ms.forEach((m,i)=>{
+    if(i%step===0 || i===n-1) svg += `<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="9.5" fill="${txtCol}">${esc(m.slice(2))}</text>`;
+  });
+  // Cursor
+  if(selIdx >= 0 && selIdx < n){
+    svg += `<line x1="${x(selIdx)}" y1="${P.t}" x2="${x(selIdx)}" y2="${P.t+ph}" stroke="${hexOk(ch.cursorColor)?ch.cursorColor:'#64748b'}" stroke-dasharray="3 3" stroke-width="1.2"/>`;
+  }
+  // Series lines
+  calc.series.forEach((sr,si)=>{
+    if(!visSeries[si]) return;
+    const lc = ch.lines[si];
+    const pts = sr.arr.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    svg += `<polyline fill="none" stroke="${hexOk(lc.color)?lc.color:'#0f766e'}" stroke-width="${num(lc.width)||2}" ${dashAttr(lc.dash)} points="${pts}"/>`;
+    if(ch.showLabels && si===0 && !stealth){
+      const lx = x(n-1), ly = y(sr.end);
+      svg += `<text x="${lx-4}" y="${Math.max(P.t+12,ly-7)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${hexOk(lc.color)?lc.color:'#0f766e'}">${esc(fmtMan(sr.end))}</text>`;
+    }
+    sr.arr.forEach((v,i)=>{
+      if(i===selIdx) svg += `<circle cx="${x(i)}" cy="${y(v)}" r="4.5" fill="${hexOk(lc.color)?lc.color:'#0f766e'}" stroke="${bg}" stroke-width="1.5"/>`;
+    });
+  });
+  // Actual diamonds
+  const ac = hexOk(ch.actualColor)?ch.actualColor:'#7c3aed';
+  ms.forEach((m,i)=>{
+    const a = s.actuals[m]; if(!a || a.balance==='' || a.balance==null) return;
+    const px = x(i), py = y(num(a.balance));
+    svg += `<polygon points="${px},${py-6} ${px+6},${py} ${px},${py+6} ${px-6},${py}" fill="${ac}" stroke="${bg}" stroke-width="1.5"/>`;
+  });
+  // Hit rects
+  const rw = n > 1 ? pw/(n-1) : pw;
+  ms.forEach((_,i)=>{
+    svg += `<rect data-act="sel-m" data-idx="${i}" x="${(x(i)-rw/2).toFixed(1)}" y="${P.t}" width="${rw.toFixed(1)}" height="${ph}" fill="transparent" style="cursor:pointer"/>`;
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
+function svgStackChart(s, calc){
+  const W=640, H=230, P={l:50,r:16,t:20,b:34}, pw=W-P.l-P.r, ph=H-P.t-P.b;
+  const ch = s.ui.chart, c = s.ui.colors, bg = hexOk(ch.bg)?ch.bg:c.card, dark = isDarkHex(bg);
+  const txtCol = dark ? '#cbd5e1' : '#475569', gridCol = dark ? '#334155' : '#e2e8f0';
+  const net = num(s.p.monthlyNet);
+  const maxStack = Math.max(net, ...calc.stages.map(st=>st.fixed+st.inst+st.inv+st.varM), 100000);
+  const yMax = maxStack * 1.15;
+  const y = v => P.t + ph - (v/yMax)*ph;
+  const bw = Math.min(72, pw / (calc.stages.length*1.6));
+  const bars = ch.bars;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" rx="10" fill="${bg}"/>`;
+  for(let k=0;k<=4;k++){
+    const gv=yMax*k/4, gy=y(gv);
+    svg += `<line x1="${P.l}" y1="${gy}" x2="${W-P.r}" y2="${gy}" stroke="${gridCol}"/>`;
+    svg += `<text x="${P.l-6}" y="${gy+4}" text-anchor="end" font-size="9.5" fill="${txtCol}">${esc(fmtMan(gv))}</text>`;
+  }
+  calc.stages.forEach((st,i)=>{
+    const cx = P.l + (i+0.5)*pw/calc.stages.length;
+    const spent = st.fixed+st.inst+st.inv+st.varM;
+    const rem = Math.max(0, net - spent);
+    const segs = [st.fixed, st.inst, st.inv, st.varM, rem];
+    let acc = 0;
+    segs.forEach((val,si)=>{
+      if(val <= 0) return;
+      const y1 = y(acc + val), h = Math.max(0, y(acc) - y1);
+      svg += `<rect x="${cx-bw/2}" y="${y1}" width="${bw}" height="${h}" fill="${hexOk(bars[si])?bars[si]:'#64748b'}"/>`;
+      acc += val;
+    });
+    if(ch.showLabels && rem > 0 && !stealth){
+      svg += `<text x="${cx}" y="${Math.max(P.t+10,y(acc)-4)}" text-anchor="middle" font-size="9" font-weight="700" fill="${hexOk(bars[4])?bars[4]:'#10b981'}">${st.after?'枠':'+'}${esc(fmtMan(rem))}</text>`;
+    }
+    svg += `<text x="${cx}" y="${H-12}" text-anchor="middle" font-size="9.5" fill="${txtCol}">${esc(st.lbl)}</text>`;
+  });
+  if(net > 0){
+    const ny = y(net);
+    svg += `<line x1="${P.l}" y1="${ny}" x2="${W-P.r}" y2="${ny}" stroke="${hexOk(ch.netLine)?ch.netLine:'#0f172a'}" stroke-dasharray="5 4" stroke-width="1.6"/>`;
+    svg += `<text x="${W-P.r-2}" y="${Math.max(P.t+10,ny-4)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${hexOk(ch.netLine)?ch.netLine:'#0f172a'}">手取り ${esc(fmtMan(net))}</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function svgIncomeChart(s, calc){
+  const rows = calc.incomeRows;
+  const W=660, H=260, P={l:52,r:16,t:20,b:36}, pw=W-P.l-P.r, ph=H-P.t-P.b;
+  const ch = s.ui.chart, c = s.ui.colors, bg = hexOk(ch.bg)?ch.bg:c.card, dark = isDarkHex(bg);
+  const txtCol = dark ? '#cbd5e1' : '#475569', gridCol = dark ? '#334155' : '#e2e8f0';
+  const maxY = Math.max(1000000, ...rows.map(r=>Math.max(r.high, r.ref))) * 1.12;
+  const y = v => P.t + ph - (v/maxY)*ph;
+  const bw = Math.min(36, pw/(rows.length*1.5));
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" rx="10" fill="${bg}"/>`;
+  for(let k=0;k<=4;k++){
+    const gv=maxY*k/4, gy=y(gv);
+    svg += `<line x1="${P.l}" y1="${gy}" x2="${W-P.r}" y2="${gy}" stroke="${gridCol}"/>`;
+    svg += `<text x="${P.l-6}" y="${gy+4}" text-anchor="end" font-size="9.5" fill="${txtCol}">${esc(fmtMan(gv))}</text>`;
+  }
+  const refPts = [];
+  rows.forEach((r,i)=>{
+    const cx = P.l + (i+0.5)*pw/rows.length;
+    const hL = ph - (y(r.low)-P.t), hH = Math.max(0, y(r.low)-y(r.high));
+    svg += `<rect x="${cx-bw/2}" y="${y(r.low)}" width="${bw}" height="${Math.max(0,hL)}" fill="${hexOk(ch.incLow)?ch.incLow:'#0284c7'}" rx="2"/>`;
+    if(hH>0) svg += `<rect x="${cx-bw/2}" y="${y(r.high)}" width="${bw}" height="${hH}" fill="${hexOk(ch.incHigh)?ch.incHigh:'#7dd3fc'}"/>`;
+    refPts.push(`${cx.toFixed(1)},${y(r.ref).toFixed(1)}`);
+    svg += `<text x="${cx}" y="${H-14}" text-anchor="middle" font-size="9.5" fill="${txtCol}">${r.year}</text>`;
+    if(ch.showLabels && !stealth && (rows.length<=12 || i%2===0)){
+      svg += `<text x="${cx}" y="${Math.max(P.t+10,y(Math.max(r.high,r.low))-4)}" text-anchor="middle" font-size="8.5" fill="${txtCol}">${Math.round(r.low/10000)}万</text>`;
+    }
+  });
+  svg += `<polyline fill="none" stroke="${hexOk(ch.incRef)?ch.incRef:'#e11d48'}" stroke-width="2" stroke-dasharray="5 4" points="${refPts.join(' ')}"/>`;
+  svg += `</svg>`;
+  return svg;
+}
+
+/* ========= Gate (Setup / Lock Screen) ========= */
+function renderGate(){
+  const gate = document.getElementById('gate');
+  document.getElementById('app').classList.add('hidden');
+  gate.classList.remove('hidden');
+  const env = getEnv();
+  const lo = getLockout();
+  const rem = Math.max(0, Math.ceil((lo.until - Date.now())/1000));
+
+  if(!hasCrypto){
+    gate.innerHTML = `<div class="gate-card"><div class="gate-icon">⚠</div><h1>暗号化APIが利用できません</h1><p class="gate-sub">このビューアでは安全な保存（Web Crypto API）が無効です。平文保存を防ぐため停止しています。Chrome / Edge / Safari で HTTPS または localhost から開いてください。</p></div>`;
+    return;
+  }
+
+  if(!env){
+    document.title = '初期セットアップ';
+    gate.innerHTML = `<div class="gate-card">
+      <div class="gate-icon">🔐</div>
+      <h1>暗号化保管庫の初期設定</h1>
+      <p class="gate-sub">端末内に保存するデータはすべて AES-256-GCM で暗号化されます。パスワードを忘れると永久に復元できません。</p>
+      ${!canPasskey ? `<div class="msg warn">指紋パスキーを使うには HTTPS または <code>http://localhost</code> で開く必要があります（現在の環境ではパスワード解除のみ）。</div>` : `<div class="msg ok">指紋パスキー対応環境です。初期設定後に「設定」タブからパスキーを登録できます。</div>`}
+      <label class="fld"><span class="fl">マスターパスワード（8文字以上・12文字以上推奨）</span><input type="password" id="su-pw" autocomplete="new-password"></label>
+      <label class="fld"><span class="fl">マスターパスワード（確認）</span><input type="password" id="su-pw2" autocomplete="new-password"></label>
+      <label class="fld"><span class="fl">鍵強化回数（PBKDF2）</span>
+        <select id="su-iter">
+          <option value="300000">300,000回（低スペック端末向け）</option>
+          <option value="600000" selected>600,000回（標準・推奨）</option>
+          <option value="1000000">1,000,000回（最高強度）</option>
+        </select>
+      </label>
+      <label class="fld"><span class="fl">開始データ</span>
+        <select id="su-mode">
+          <option value="empty">空のテンプレートで始める（アプリ内で入力）</option>
+          <option value="json">平文JSONファイルを取り込む</option>
+          <option value="enc">暗号化バックアップ (.enc.json) を復元</option>
+        </select>
+      </label>
+      <div id="su-file-box" class="hidden">
+        <label class="fld"><span class="fl">ファイル選択</span><input type="file" id="su-file" accept=".json"></label>
+        <label class="fld hidden" id="su-bkp-pw-box"><span class="fl">バックアップのパスワード</span><input type="password" id="su-bkp-pw"></label>
+      </div>
+      <div id="su-err" class="msg bad hidden"></div>
+      <button class="btn full" id="su-go">暗号化保管庫を作成して開始</button>
+    </div>`;
+    const modeEl = document.getElementById('su-mode');
+    modeEl.onchange = () => {
+      document.getElementById('su-file-box').classList.toggle('hidden', modeEl.value==='empty');
+      document.getElementById('su-bkp-pw-box').classList.toggle('hidden', modeEl.value!=='enc');
+    };
+    document.getElementById('su-go').onclick = async () => {
+      const err = document.getElementById('su-err'); err.classList.add('hidden');
+      const pw = document.getElementById('su-pw').value;
+      const pw2 = document.getElementById('su-pw2').value;
+      const iter = num(document.getElementById('su-iter').value);
+      const mode = modeEl.value;
+      if(pw.length < 8){ err.textContent='パスワードは8文字以上にしてください'; err.classList.remove('hidden'); return; }
+      if(pw !== pw2){ err.textContent='パスワードが一致しません'; err.classList.remove('hidden'); return; }
+      try {
+        let raw = null;
+        if(mode !== 'empty'){
+          const f = document.getElementById('su-file').files[0];
+          if(!f) throw new Error('ファイルを選択してください');
+          const parsed = JSON.parse(await f.text());
+          raw = mode === 'enc' ? await importEncBackup(parsed, document.getElementById('su-bkp-pw').value) : parsed;
+        }
+        const data = mergeState(raw);
+        const { env: newEnv, dek } = await createVaultEnvelope(pw, iter, data);
+        setEnv(newEnv);
+        setLockout({ fails:0, until:0 });
+        unlockSuccess(dek, data);
+        if(canPasskey) toast('「設定」から指紋パスキーを登録できます');
+      } catch(e){
+        err.textContent = e.message || '作成に失敗しました'; err.classList.remove('hidden');
+      }
+    };
+    return;
+  }
+
+  // Existing Vault Lock Screen
+  const camo = env.camo || { title:'メモ帳', heading:'ロック中', sub:'本人確認でロックを解除' };
+  document.title = camo.title || 'メモ帳';
+  const hasPk = Array.isArray(env.passkeys) && env.passkeys.length > 0;
+  gate.innerHTML = `<div class="gate-card">
+    <div class="gate-icon">🔒</div>
+    <h1>${esc(camo.heading||'ロック中')}</h1>
+    <p class="gate-sub">${esc(camo.sub||'本人確認でロックを解除')}</p>
+    ${rem > 0 ? `<div class="msg bad" id="lo-msg">連続失敗のためロック中（残り ${rem} 秒）</div>` : ''}
+    ${hasPk && canPasskey ? `<button class="btn full" id="lk-pk" style="margin-bottom:10px;padding:13px" ${rem>0?'disabled':''}>👆 指紋 / パスキーで解除</button><div class="sep"></div>` : ''}
+    ${hasPk && !canPasskey ? `<div class="msg warn">HTTPS / localhost 以外ではパスキーは動きません。パスワードで解除してください。</div>` : ''}
+    <label class="fld"><span class="fl">マスターパスワード</span><input type="password" id="lk-pw" autocomplete="current-password" ${rem>0?'disabled':''}></label>
+    <div id="lk-err" class="msg bad hidden"></div>
+    <button class="btn ${hasPk&&canPasskey?'sub':''} full" id="lk-go" ${rem>0?'disabled':''}>パスワードで解除</button>
+    <div class="between" style="margin-top:14px">
+      <button class="linkbtn" id="lk-restore">暗号化バックアップ復元</button>
+      <button class="linkbtn" id="lk-wipe">全消去</button>
+    </div>
+  </div>`;
+
+  if(rem > 0){
+    const iv = setInterval(()=>{
+      const r2 = Math.max(0, Math.ceil((getLockout().until - Date.now())/1000));
+      const m = document.getElementById('lo-msg');
+      if(!m){ clearInterval(iv); return; }
+      if(r2 <= 0){ clearInterval(iv); renderGate(); }
+      else m.textContent = `連続失敗のためロック中（残り ${r2} 秒）`;
+    }, 1000);
+  }
+
+  const pkBtn = document.getElementById('lk-pk');
+  if(pkBtn) pkBtn.onclick = async () => {
+    const err = document.getElementById('lk-err'); err.classList.add('hidden');
+    try {
+      const { dek, data } = await unlockWithPasskey();
+      setLockout({ fails:0, until:0 });
+      unlockSuccess(dek, data);
+    } catch(e){
+      if(e.name === 'NotAllowedError' || e.name === 'AbortError'){
+        err.textContent = 'パスキー認証がキャンセルされました';
+      } else {
+        err.textContent = e.message || 'パスキー解除に失敗しました';
+      }
+      err.classList.remove('hidden');
+    }
+  };
+
+  const tryPw = async () => {
+    const err = document.getElementById('lk-err'); err.classList.add('hidden');
+    const pw = document.getElementById('lk-pw').value;
+    if(!pw){ err.textContent='パスワードを入力してください'; err.classList.remove('hidden'); return; }
+    try {
+      const kek = await derivePwKek(pw, b64d(env.pw.salt), num(env.iter));
+      const dek = await unwrapDek(env.pw, kek);
+      const data = await decryptJson(dek, env.dataIv, env.ciphertext);
+      setLockout({ fails:0, until:0 });
+      unlockSuccess(dek, data);
+    } catch {
+      const lo2 = getLockout();
+      const fails = num(lo2.fails) + 1;
+      if(fails >= 10 && env.autoWipe){
+        localStorage.removeItem(VAULT_KEY);
+        localStorage.removeItem(LOCK_KEY);
+        alert('連続10回失敗したため保管庫データを自動消去しました。');
+        renderGate(); return;
+      }
+      const wait = lockoutSecs(fails);
+      setLockout({ fails, until: wait ? Date.now() + wait*1000 : 0 });
+      if(wait > 0){ renderGate(); return; }
+      err.textContent = `パスワードが違います（失敗 ${fails} 回）`;
+      err.classList.remove('hidden');
+    }
+  };
+  document.getElementById('lk-go').onclick = tryPw;
+  document.getElementById('lk-pw').onkeydown = e => { if(e.key === 'Enter') tryPw(); };
+
+  document.getElementById('lk-wipe').onclick = () => {
+    if(prompt('全データを完全消去するには DELETE と入力してください') === 'DELETE'){
+      localStorage.removeItem(VAULT_KEY); localStorage.removeItem(LOCK_KEY); renderGate();
+    }
+  };
+  document.getElementById('lk-restore').onclick = () => {
+    if(!confirm('現在の端末データを上書きして暗号化バックアップを復元しますか？')) return;
+    localStorage.removeItem(VAULT_KEY); localStorage.removeItem(LOCK_KEY); renderGate();
+  };
+}
+
+function unlockSuccess(dek, data){
+  sessionDek = dek;
+  state = mergeState(data);
+  stealth = !!state.sec.stealthOnUnlock;
+  selIdx = state.months.length - 1;
+  lastActivity = Date.now();
+  hiddenAt = 0;
+  document.getElementById('gate').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('curtain').classList.add('hidden');
+  applyUI();
+  renderApp();
+}
+
+function lockNow(){
+  clearTimeout(saveTimer);
+  const env = getEnv();
+  sessionDek = null; state = null;
+  document.getElementById('view').innerHTML = '';
+  document.getElementById('bnav').innerHTML = '';
+  document.getElementById('hdr-title').textContent = '';
+  document.getElementById('curtain').classList.add('hidden');
+  document.title = env?.camo?.title || 'メモ帳';
+  renderGate();
+}
+
+/* ========= Main Tabs ========= */
+const TAB_ICONS = ['🏠','🎛️','📝','💳','📈','⚙️'];
+
+function renderApp(){
+  if(!state) return;
+  applyUI();
+  const nav = document.getElementById('bnav');
+  nav.innerHTML = state.labels.tabs.map((t,i)=>`<button data-act="tab" data-idx="${i}" class="${i===tab?'on':''}"><span class="ic">${TAB_ICONS[i]}</span><span>${esc(t)}</span></button>`).join('');
+  const v = document.getElementById('view');
+  const calc = calcAll(state);
+  if(tab===0) v.innerHTML = viewHome(calc);
+  else if(tab===1) v.innerHTML = viewSim(calc);
+  else if(tab===2) v.innerHTML = viewLog(calc);
+  else if(tab===3) v.innerHTML = viewFixed(calc);
+  else if(tab===4) v.innerHTML = viewIncome(calc);
+  else v.innerHTML = viewSettings();
+  bindDynamic();
+}
+
+function viewHome(calc){
+  const s = state, std = calc.series[0], def = num(s.p.defenseLine), diff = std.end - def;
+  const minCls = std.min < def ? 'bad' : std.min < def*1.2 ? 'warn' : 'ok';
+  const sm = selIdx >= 0 ? selIdx : s.months.length - 1;
+  const mStr = s.months[sm];
+  const evDone = s.events.filter(x=>x.done).length;
+  return `
+  <div class="grid4" style="margin-bottom:12px">
+    <div class="kpi"><div class="lbl">${esc(s.labels.kpis[0])}</div><div class="val">${esc(fmt(calc.startBal))}</div></div>
+    <div class="kpi ${minCls}"><div class="lbl">${esc(s.labels.kpis[1])} (${esc(s.months[std.minIdx].slice(2))})</div><div class="val">${esc(fmt(std.min))}</div></div>
+    <div class="kpi"><div class="lbl">${esc(s.labels.kpis[2])} (${esc(s.months[s.months.length-1].slice(2))})</div><div class="val">${esc(fmt(std.end))}</div></div>
+    <div class="kpi ${diff>=0?'ok':'bad'}"><div class="lbl">${esc(s.labels.kpis[3])}</div><div class="val">${esc(fmt(diff,true))}</div></div>
+  </div>
+  <div class="card">
+    <h2><span>${esc(s.labels.charts[0])}</span><span class="mut">月をタップで詳細</span></h2>
+    <div class="row" style="margin-bottom:8px">
+      ${s.labels.scenarios.map((nm,i)=>`<button class="chip ${visSeries[i]?'on':''}" data-act="tog-s" data-idx="${i}"><i class="dot" style="background:${esc(s.ui.chart.lines[i].color)}"></i>${esc(nm)}</button>`).join('')}
+      <span class="badge"><span style="color:${esc(s.ui.chart.actualColor)}">◆</span> ${esc(s.labels.actualLabel)}</span>
+    </div>
+    <div class="svgbox">${svgLineChart(s, calc)}</div>
+    <div class="item" style="margin-top:8px;margin-bottom:0">
+      <div class="between"><strong>${esc(mStr)}</strong><span class="mut">分割 ${esc(fmt(calc.instAt(mStr)))} / イベント ${esc(fmt(calc.evAt(mStr),true))}</span></div>
+      <div class="grid4" style="margin-top:6px;font-size:12px">
+        ${s.labels.scenarios.map((nm,i)=>`<div><span class="mut">${esc(nm)}:</span> <b>${esc(fmt(calc.series[i].arr[sm]))}</b></div>`).join('')}
+      </div>
+      ${s.actuals[mStr]?.balance!=null && s.actuals[mStr]?.balance!=='' ? `<div class="mut" style="margin-top:4px">${esc(s.labels.actualLabel)}: <b>${esc(fmt(s.actuals[mStr].balance))}</b> (${esc(fmt(num(s.actuals[mStr].balance)-std.arr[sm],true))})</div>` : ''}
+    </div>
+  </div>
+  <div class="card">
+    <h2>${esc(s.labels.charts[1])}</h2>
+    <div class="svgbox">${svgStackChart(s, calc)}</div>
+    <div class="row" style="margin-top:6px;font-size:11px;color:var(--mut)">
+      ${s.labels.bars.map((lbl,i)=>`<span><i class="dot" style="background:${esc(s.ui.chart.bars[i])}"></i> ${esc(lbl)}</span>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <h2><span>イベント進捗</span><span class="badge">${evDone} / ${s.events.length}</span></h2>
+    ${s.events.length ? s.events.map(ev=>`<div class="between" style="padding:4px 0;border-bottom:1px solid var(--brd);font-size:12.5px"><span>${ev.done?'✅':'⬜'} ${esc(ev.month.slice(2))} ${esc(ev.name)}</span><b style="color:${ev.type==='in'?'var(--ok)':'var(--bad)'}">${esc(fmt(ev.type==='in'?ev.amount:-ev.amount,true))}</b></div>`).join('') : '<div class="mut">「固定費」タブから単発イベントを追加できます。</div>'}
+  </div>`;
+}
+
+function simSlider(k, label, max, step){
+  const v = num(state.p[k]);
+  return `<label class="fld"><span class="fl"><span>${esc(label)}</span><b id="sv-${k}">${esc(fmt(v))}</b></span><input type="range" data-sim="${k}" min="0" max="${max}" step="${step}" value="${v}"></label>`;
+}
+function simNum(k, label){
+  return `<label class="fld"><span class="fl">${esc(label)}</span><input type="number" data-p="${k}" value="${num(state.p[k])}"></label>`;
+}
+function viewSim(calc){
+  const s = state, std = calc.series[0];
+  const breach = std.min < num(s.p.defenseLine);
+  return `
+  <div id="sim-banner">${breach ? `<div class="msg bad">⚠ 最低残高が防衛ラインを割り込んでいます（${esc(fmt(std.min - num(s.p.defenseLine),true))}）</div>` : `<div class="msg ok">✅ 全期間で防衛ライン以上を維持（最低 ${esc(fmt(std.min))} / 最終 ${esc(fmt(std.end))}）</div>`}</div>
+  <div class="card">
+    <h2>基本・開始残高</h2>
+    <div class="grid2">
+      ${simNum('startCash','開始時の現預金')}
+      ${simNum('startBonusNet','開始月の賞与手取り')}
+      ${simNum('monthlyNet','毎月の手取り')}
+      ${simNum('monthlyNetStrict','厳しめ手取り(0=通常と同じ)')}
+      ${simNum('summerBonusNet','夏賞与手取り')}
+      ${simNum('winterBonusNet','冬賞与手取り')}
+      ${simNum('fuelAllowanceNet','燃料手当等手取り')}
+      ${simNum('defenseLine','生活防衛ライン')}
+    </div>
+    <div class="grid2">
+      <label class="fld"><span class="fl">夏賞与月</span><input type="month" data-pm="summerBonusMonth" value="${esc(s.p.summerBonusMonth.replace('/','-'))}"></label>
+      <label class="fld"><span class="fl">冬賞与月</span><input type="month" data-pm="winterBonusMonth" value="${esc(s.p.winterBonusMonth.replace('/','-'))}"></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>スライダー即時試算</h2>
+    ${simSlider('variableMonthly','変動費 / 月', 100000, 1000)}
+    ${simSlider('realVarAdd','現実シナリオ上乗せ変動費 / 月', 50000, 1000)}
+    ${simSlider('miscAnnual','年次雑費（現実・厳しめ）', 300000, 10000)}
+    ${simSlider('nisa','NISA / 月', 100000, 1000)}
+    ${simSlider('ideco','iDeCo / 月', 62000, 1000)}
+    ${simSlider('houseCost','住宅・大型支出（本人負担）', 3000000, 10000)}
+    ${simSlider('moveInCost','初動費（引っ越し等）', 600000, 10000)}
+    ${simSlider('overlapMonthly','参考A 二重払 / 月', 100000, 5000)}
+    <div class="grid2">
+      <label class="fld"><span class="fl">決済月（本命B）</span><input type="month" data-pm="houseMonthB" value="${esc(s.p.houseMonthB.replace('/','-'))}"></label>
+      <label class="fld"><span class="fl">参考決済月（A）</span><input type="month" data-pm="houseMonthA" value="${esc(s.p.houseMonthA.replace('/','-'))}"></label>
+      ${simNum('houseCostExtra','厳しめ諸費用上振れ')}
+      ${simNum('moveInCostStrict','厳しめ初動費')}
+    </div>
+  </div>`;
+}
+
+function viewLog(calc){
+  const s = state, std = calc.series[0];
+  return `<div class="card">
+    <h2><span>月末の実績残高ログ</span><button class="btn sub sm" data-act="exp-csv">CSV書出</button></h2>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>月</th><th class="num">計画(${esc(s.labels.scenarios[0])})</th><th>実績残高</th><th>差額</th><th>メモ</th></tr></thead><tbody>
+    ${s.months.map((m,i)=>{
+      const a = s.actuals[m] || { balance:'', memo:'' };
+      const has = a.balance!=='' && a.balance!=null;
+      const df = has ? num(a.balance) - std.arr[i] : null;
+      return `<tr>
+        <td style="white-space:nowrap">${esc(m)}</td>
+        <td class="num">${esc(fmt(std.arr[i]))}</td>
+        <td style="min-width:110px"><input type="number" data-actbal="${esc(m)}" value="${has?esc(a.balance):''}" placeholder="未入力"></td>
+        <td>${df!=null?`<span class="badge ${df>=0?'ok':'bad'}">${esc(fmt(df,true))}</span>`:'-'}</td>
+        <td style="min-width:120px"><input type="text" data-actmemo="${esc(m)}" value="${esc(a.memo||'')}" placeholder="メモ"></td>
+      </tr>`;
+    }).join('')}
+    </tbody></table></div>
+  </div>`;
+}
+
+function viewFixed(calc){
+  const s = state;
+  return `
+  <div class="card">
+    <h2><span>固定費（合計 ${esc(fmt(calc.fixedTotal))} / 引越後 ${esc(fmt(calc.fixedKeep))}）</span><button class="btn sm" data-act="add-fixed">＋追加</button></h2>
+    ${s.fixed.map(x=>`<div class="item">
+      <div class="grid2"><input type="text" data-fx="${x.id}" data-k="name" value="${esc(x.name)}" placeholder="項目名"><input type="number" data-fx="${x.id}" data-k="amount" value="${num(x.amount)}" placeholder="金額"></div>
+      <div class="between" style="margin-top:6px">
+        <label class="chk" style="margin:0"><input type="checkbox" data-fxc="${x.id}" ${x.keepAfterMove?'checked':''}>引越後も継続</label>
+        <button class="btn bad sm" data-act="del-fixed" data-id="${x.id}">削除</button>
+      </div>
+    </div>`).join('') || '<div class="mut">まだ固定費がありません。</div>'}
+  </div>
+  <div class="card">
+    <h2><span>分割払いカレンダー</span><button class="btn sm" data-act="add-inst">＋追加</button></h2>
+    ${s.installments.map(x=>`<div class="item">
+      <div class="grid2"><input type="text" data-in="${x.id}" data-k="name" value="${esc(x.name)}" placeholder="内容"><input type="number" data-in="${x.id}" data-k="amount" value="${num(x.amount)}" placeholder="月額"></div>
+      <div class="grid2" style="margin-top:6px">
+        <label class="fld" style="margin:0"><span class="fl">開始月</span><input type="month" data-inm="${x.id}" data-k="start" value="${esc(x.start.replace('/','-'))}"></label>
+        <label class="fld" style="margin:0"><span class="fl">終了月</span><input type="month" data-inm="${x.id}" data-k="end" value="${esc(x.end.replace('/','-'))}"></label>
+      </div>
+      <div style="text-align:right;margin-top:6px"><button class="btn bad sm" data-act="del-inst" data-id="${x.id}">削除</button></div>
+    </div>`).join('') || '<div class="mut">分割払いなし。</div>'}
+  </div>
+  <div class="card">
+    <h2><span>単発イベント（還付・冠婚葬祭・大型出費）</span><button class="btn sm" data-act="add-ev">＋追加</button></h2>
+    ${s.events.map(x=>`<div class="item">
+      <div class="grid2"><input type="text" data-ev="${x.id}" data-k="name" value="${esc(x.name)}" placeholder="イベント名"><input type="number" data-ev="${x.id}" data-k="amount" value="${num(x.amount)}" placeholder="金額"></div>
+      <div class="grid2" style="margin-top:6px">
+        <input type="month" data-evm="${x.id}" value="${esc(x.month.replace('/','-'))}">
+        <select data-evt="${x.id}"><option value="out" ${x.type==='out'?'selected':''}>支出 (−)</option><option value="in" ${x.type==='in'?'selected':''}>収入 (＋)</option></select>
+      </div>
+      <div class="between" style="margin-top:6px">
+        <div class="row">
+          <label class="chk" style="margin:0"><input type="checkbox" data-eva="${x.id}" ${x.active!==false?'checked':''}>計算反映</label>
+          <label class="chk" style="margin:0"><input type="checkbox" data-evd="${x.id}" ${x.done?'checked':''}>完了</label>
+        </div>
+        <button class="btn bad sm" data-act="del-ev" data-id="${x.id}">削除</button>
+      </div>
+    </div>`).join('') || '<div class="mut">単発イベントなし。</div>'}
+  </div>`;
+}
+
+function viewIncome(calc){
+  const inc = state.income;
+  return `
+  <div class="card">
+    <h2>${esc(state.labels.charts[2])}</h2>
+    <div class="svgbox">${svgIncomeChart(state, calc)}</div>
+    <div class="row mut" style="margin-top:6px;font-size:11px">
+      <span><i class="dot" style="background:${esc(state.ui.chart.incLow)}"></i> 下限(${inc.bonusMonthsLow}か月)</span>
+      <span><i class="dot" style="background:${esc(state.ui.chart.incHigh)}"></i> 上限(${inc.bonusMonthsHigh}か月)</span>
+      <span><i class="dot" style="background:${esc(state.ui.chart.incRef)}"></i> 参考(${inc.bonusRef}か月)</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>収入パラメータ（年俸・昇給テーブル）</h2>
+    <div class="grid2">
+      <label class="fld"><span class="fl">開始年</span><input type="number" data-inc="startYear" value="${num(inc.startYear)}"></label>
+      <label class="fld"><span class="fl">表示年数</span><input type="number" data-inc="years" value="${num(inc.years)}"></label>
+      <label class="fld"><span class="fl">開始基本給（月額）</span><input type="number" data-inc="baseStart" value="${num(inc.baseStart)}"></label>
+      <label class="fld"><span class="fl">固定手当計（月額）</span><input type="number" data-inc="allowanceMonthly" value="${num(inc.allowanceMonthly)}"></label>
+      <label class="fld"><span class="fl">年間燃料手当等</span><input type="number" data-inc="fuelAnnual" value="${num(inc.fuelAnnual)}"></label>
+      <label class="fld"><span class="fl">賞与 下限(か月)</span><input type="number" step="0.1" data-inc="bonusMonthsLow" value="${num(inc.bonusMonthsLow)}"></label>
+      <label class="fld"><span class="fl">賞与 上限(か月)</span><input type="number" step="0.1" data-inc="bonusMonthsHigh" value="${num(inc.bonusMonthsHigh)}"></label>
+      <label class="fld"><span class="fl">参考ライン(か月)</span><input type="number" step="0.1" data-inc="bonusRef" value="${num(inc.bonusRef)}"></label>
+      <label class="fld"><span class="fl">昇格年(0=なし)</span><input type="number" data-inc="promoYear" value="${num(inc.promoYear)}"></label>
+      <label class="fld"><span class="fl">昇格後 年昇給幅</span><input type="number" data-inc="promoDiff" value="${num(inc.promoDiff)}"></label>
+    </div>
+    <h3>昇給ステップ（通常等級） <button class="btn sm sub" data-act="add-step">＋区間</button></h3>
+    ${inc.steps.map((st,i)=>`<div class="grid3" style="margin-bottom:6px">
+      <input type="text" data-stp="${i}" data-k="label" value="${esc(st.label)}">
+      <input type="number" data-stp="${i}" data-k="count" value="${num(st.count)}" placeholder="年数">
+      <input type="number" data-stp="${i}" data-k="diff" value="${num(st.diff)}" placeholder="年昇給額">
+    </div>`).join('')}
+  </div>`;
+}
+
+function viewSettings(){
+  const s = state, env = getEnv() || { passkeys:[] };
+  const c = s.ui.colors, ch = s.ui.chart, l = s.labels;
+  const cRow = (lbl, key, val) => `<div class="color-row"><span>${esc(lbl)}</span><input type="color" data-col="${key}" value="${hexOk(val)?val:'#000000'}"><input type="text" data-colt="${key}" value="${esc(val)}"></div>`;
+  const COLOR_DEFS = [['ヘッダー左','hl'],['ヘッダー右','hr'],['背景','bg'],['カード面','card'],['入力面','inp'],['文字','txt'],['補足文字','mut'],['罫線','brd'],['アクセント','acc'],['安全','ok'],['警告','warn'],['危険','bad']];
+  return `
+  <div class="card">
+    <h2>👆 指紋 / パスキー管理（WebAuthn PRF）</h2>
+    ${!canPasskey ? `<div class="msg warn">HTTPS または <code>http://localhost</code> で開くと登録できます（現在の環境では非対応）。</div>` : `<div class="msg ok">パスキー対応環境です。スマホ指紋・PCのWindows Hello等を個別登録できます。</div>`}
+    <div class="grid2">
+      <label class="fld"><span class="fl">端末・キーのラベル</span><input type="text" id="pk-lbl" value="スマホ指紋" placeholder="例：スマホ指紋"></label>
+      <div style="display:flex;align-items:flex-end;margin-bottom:8px"><button class="btn full" data-act="reg-pk" ${canPasskey?'':'disabled'}>＋ パスキーを登録</button></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="pk-plat" checked>この端末専用（プラットフォーム生体認証を優先）</label>
+    ${(env.passkeys||[]).length ? env.passkeys.map(p=>`<div class="item between"><div><b>${esc(p.label)}</b><div class="mut">${esc(p.createdAt.slice(0,10))} 登録</div></div><button class="btn bad sm" data-act="del-pk" data-id="${esc(p.id)}">解除</button></div>`).join('') : '<div class="mut">登録済みパスキーなし（現在はパスワードのみ）。</div>'}
+  </div>
+
+  <div class="card">
+    <h2>🔐 セキュリティ・カモフラージュ</h2>
+    <div class="grid2">
+      <label class="fld"><span class="fl">無操作自動ロック</span>
+        <select data-sec="autoLockMin">${[1,3,5,10,15,0].map(m=>`<option value="${m}" ${num(s.sec.autoLockMin)===m?'selected':''}>${m?m+'分':'無効'}</option>`).join('')}</select>
+      </label>
+      <label class="fld"><span class="fl">別タブ・アプリ切替ロック</span>
+        <select data-sec="tabLockSec">${[0,10,30,-1].map(x=>`<option value="${x}" ${num(s.sec.tabLockSec)===x?'selected':''}>${x===0?'即座':x<0?'無効':x+'秒'}</option>`).join('')}</select>
+      </label>
+    </div>
+    <label class="chk"><input type="checkbox" data-secc="blurCurtain" ${s.sec.blurCurtain?'checked':''}>フォーカス喪失時に黒幕で隠す（スクショ写り込み防止）</label>
+    <label class="chk"><input type="checkbox" data-secc="stealthOnUnlock" ${s.sec.stealthOnUnlock?'checked':''}>解除直後は金額を伏せた状態で開く</label>
+    <label class="chk"><input type="checkbox" data-secc="wipeOn10Fails" ${s.sec.wipeOn10Fails?'checked':''}>連続10回パスワード失敗で自動全消去（要注意）</label>
+    <div class="sep"></div>
+    <div class="mut" style="margin-bottom:6px">※下のロック画面文言は未復号で表示するため秘密情報を書かないでください。</div>
+    <div class="grid3">
+      <label class="fld"><span class="fl">ロック時タブ名</span><input type="text" data-sect="camouflageTitle" value="${esc(s.sec.camouflageTitle)}"></label>
+      <label class="fld"><span class="fl">ロック見出し</span><input type="text" data-sect="lockHeading" value="${esc(s.sec.lockHeading)}"></label>
+      <label class="fld"><span class="fl">サブ文</span><input type="text" data-sect="lockSub" value="${esc(s.sec.lockSub)}"></label>
+    </div>
+    <div class="sep"></div>
+    <button class="btn sub sm" data-act="chg-pw">マスターパスワード変更</button>
+    <span class="mut" style="margin-left:8px">PC即ロック: Ctrl+Shift+L / ⌘+Shift+L</span>
+  </div>
+
+  <div class="card">
+    <h2>💾 バックアップ・書出・消去</h2>
+    <div class="row">
+      <button class="btn" data-act="exp-enc">🔐 暗号化バックアップ (.enc.json)</button>
+      <button class="btn sub" data-act="exp-json">平文JSON書出（要PW）</button>
+      <button class="btn bad" data-act="wipe-all">全データ完全消去</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span>🎨 テーマ・カラー</span><button class="btn sub sm" data-act="rst-ui">色だけ戻す</button></h2>
+    <div class="grid3" style="margin-bottom:10px">
+      ${Object.entries(THEMES).map(([k,t])=>`<button class="preset ${s.ui.theme===k?'on':''}" data-act="theme" data-id="${k}"><div class="swatch"><i style="background:${t.c.hl}"></i><i style="background:${t.c.hr}"></i><i style="background:${t.c.acc}"></i><i style="background:${t.c.bg}"></i></div>${esc(t.name)}</button>`).join('')}
+    </div>
+    <div class="grid2">
+      <label class="fld"><span class="fl">角丸 (${num(s.ui.radius)}px)</span><input type="range" data-ui="radius" min="4" max="24" value="${num(s.ui.radius)}"></label>
+      <label class="fld"><span class="fl">文字サイズ (${Math.round(num(s.ui.fontScale)*100)}%)</span><input type="range" data-ui="fontScale" min="0.85" max="1.2" step="0.05" value="${num(s.ui.fontScale)}"></label>
+    </div>
+    <h3>全体UIカラー</h3>
+    ${COLOR_DEFS.map(([lb,k])=>cRow(lb,k,c[k])).join('')}
+    <h3>グラフ個別スタイル</h3>
+    ${ch.lines.map((ln,i)=>`<div class="item">
+      <div class="between" style="margin-bottom:4px"><b>${esc(l.scenarios[i])}</b><input type="color" data-ln="${i}" data-k="color" value="${hexOk(ln.color)?ln.color:'#0f766e'}"></div>
+      <div class="grid2">
+        <label class="fld" style="margin:0"><span class="fl">太さ ${ln.width}px</span><input type="range" data-ln="${i}" data-k="width" min="1.5" max="4.5" step="0.5" value="${num(ln.width)}"></label>
+        <select data-lns="${i}"><option value="solid" ${ln.dash==='solid'?'selected':''}>実線</option><option value="dash" ${ln.dash==='dash'?'selected':''}>破線</option><option value="dot" ${ln.dash==='dot'?'selected':''}>点線</option></select>
+      </div>
+    </div>`).join('')}
+    <div class="grid2">
+      <label class="fld"><span class="fl">防衛帯濃さ (${ch.defenseOpacity})</span><input type="range" data-ch="defenseOpacity" min="0" max="0.4" step="0.02" value="${num(ch.defenseOpacity)}"></label>
+      <label class="fld"><span class="fl">グラフ背景 (空=自動)</span><input type="text" data-cht="bg" value="${esc(ch.bg)}" placeholder="#ffffff"></label>
+      <label class="fld"><span class="fl">実績◆色</span><input type="color" data-ch="actualColor" value="${hexOk(ch.actualColor)?ch.actualColor:'#7c3aed'}"></label>
+      <label class="fld"><span class="fl">カーソル色</span><input type="color" data-ch="cursorColor" value="${hexOk(ch.cursorColor)?ch.cursorColor:'#64748b'}"></label>
+    </div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" data-chc="showGrid" ${ch.showGrid?'checked':''}>グリッド線</label>
+      <label class="chk"><input type="checkbox" data-chc="showLabels" ${ch.showLabels?'checked':''}>数値ラベル</label>
+    </div>
+    <div class="grid3" style="margin-top:6px">
+      ${['固定費','分割払','積立','変動','余力枠'].map((lb,i)=>`<label class="fld"><span class="fl">${lb}棒</span><input type="color" data-bar="${i}" value="${hexOk(ch.bars[i])?ch.bars[i]:'#64748b'}"></label>`).join('')}
+      <label class="fld"><span class="fl">手取り線</span><input type="color" data-ch="netLine" value="${hexOk(ch.netLine)?ch.netLine:'#0f172a'}"></label>
+    </div>
+    <div class="grid4">
+      <label class="fld"><span class="fl">年収下限</span><input type="color" data-ch="incLow" value="${hexOk(ch.incLow)?ch.incLow:'#0284c7'}"></label>
+      <label class="fld"><span class="fl">年収上限</span><input type="color" data-ch="incHigh" value="${hexOk(ch.incHigh)?ch.incHigh:'#7dd3fc'}"></label>
+      <label class="fld"><span class="fl">年収参考</span><input type="color" data-ch="incRef" value="${hexOk(ch.incRef)?ch.incRef:'#e11d48'}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span>✏️ 文言・ラベル変更</span><button class="btn sub sm" data-act="rst-lbl">文言だけ戻す</button></h2>
+    <div class="grid2">
+      <label class="fld"><span class="fl">アプリ見出し</span><input type="text" data-lb="appTitle" value="${esc(l.appTitle)}"></label>
+      <label class="fld"><span class="fl">通貨単位</span><input type="text" data-lb="unit" value="${esc(l.unit)}"></label>
+      <label class="fld"><span class="fl">防衛ライン文言</span><input type="text" data-lb="defenseLabel" value="${esc(l.defenseLabel)}"></label>
+      <label class="fld"><span class="fl">実績マーカー文言</span><input type="text" data-lb="actualLabel" value="${esc(l.actualLabel)}"></label>
+    </div>
+    <h3>タブ名</h3><div class="grid3">${l.tabs.map((x,i)=>`<input type="text" data-lba="tabs" data-i="${i}" value="${esc(x)}">`).join('')}</div>
+    <h3>シナリオ名</h3><div class="grid2">${l.scenarios.map((x,i)=>`<input type="text" data-lba="scenarios" data-i="${i}" value="${esc(x)}">`).join('')}</div>
+    <h3>KPI見出し</h3><div class="grid2">${l.kpis.map((x,i)=>`<input type="text" data-lba="kpis" data-i="${i}" value="${esc(x)}">`).join('')}</div>
+    <h3>グラフタイトル</h3><div class="grid3">${l.charts.map((x,i)=>`<input type="text" data-lba="charts" data-i="${i}" value="${esc(x)}">`).join('')}</div>
+  </div>`;
+}
+
+/* ========= Event Binding ========= */
+function bindDynamic(){
+  const v = document.getElementById('view');
+
+  // Sliders (update summary live without re-rendering slider DOM)
+  v.querySelectorAll('[data-sim]').forEach(el => {
+    el.oninput = () => {
+      const k = el.dataset.sim; state.p[k] = num(el.value);
+      const sv = document.getElementById('sv-'+k); if(sv) sv.textContent = fmt(state.p[k]);
+      const std = calcAll(state).series[0], def = num(state.p.defenseLine);
+      const b = document.getElementById('sim-banner');
+      if(b) b.innerHTML = std.min < def
+        ? `<div class="msg bad">⚠ 最低残高が防衛ラインを割り込んでいます（${esc(fmt(std.min - def,true))}）</div>`
+        : `<div class="msg ok">✅ 全期間で防衛ライン以上を維持（最低 ${esc(fmt(std.min))} / 最終 ${esc(fmt(std.end))}）</div>`;
+      scheduleSave();
+    };
+  });
+  v.querySelectorAll('[data-p]').forEach(el => el.onchange = ()=>{ state.p[el.dataset.p] = num(el.value); saveVaultNow(); renderApp(); });
+  v.querySelectorAll('[data-pm]').forEach(el => el.onchange = ()=>{ state.p[el.dataset.pm] = el.value.replace('-','/'); saveVaultNow(); renderApp(); });
+
+  // Actuals
+  v.querySelectorAll('[data-actbal]').forEach(el => el.onchange = ()=>{
+    const m = el.dataset.actbal; state.actuals[m] = state.actuals[m] || {balance:'',memo:''};
+    state.actuals[m].balance = el.value==='' ? '' : num(el.value); saveVaultNow(); renderApp();
+  });
+  v.querySelectorAll('[data-actmemo]').forEach(el => el.onchange = ()=>{
+    const m = el.dataset.actmemo; state.actuals[m] = state.actuals[m] || {balance:'',memo:''};
+    state.actuals[m].memo = el.value; saveVaultNow();
+  });
+
+  // Fixed / Inst / Events
+  v.querySelectorAll('[data-fx]').forEach(el => el.onchange = ()=>{ const x=state.fixed.find(a=>a.id===el.dataset.fx); if(x){ x[el.dataset.k]=el.dataset.k==='amount'?num(el.value):el.value; saveVaultNow(); renderApp(); } });
+  v.querySelectorAll('[data-fxc]').forEach(el => el.onchange = ()=>{ const x=state.fixed.find(a=>a.id===el.dataset.fxc); if(x){ x.keepAfterMove=el.checked; saveVaultNow(); renderApp(); } });
+  v.querySelectorAll('[data-in]').forEach(el => el.onchange = ()=>{ const x=state.installments.find(a=>a.id===el.dataset.in); if(x){ x[el.dataset.k]=el.dataset.k==='amount'?num(el.value):el.value; saveVaultNow(); renderApp(); } });
+  v.querySelectorAll('[data-inm]').forEach(el => el.onchange = ()=>{ const x=state.installments.find(a=>a.id===el.dataset.inm); if(x){ x[el.dataset.k]=el.value.replace('-','/'); saveVaultNow(); } });
+  v.querySelectorAll('[data-ev]').forEach(el => el.onchange = ()=>{ const x=state.events.find(a=>a.id===el.dataset.ev); if(x){ x[el.dataset.k]=el.dataset.k==='amount'?num(el.value):el.value; saveVaultNow(); } });
+  v.querySelectorAll('[data-evm]').forEach(el => el.onchange = ()=>{ const x=state.events.find(a=>a.id===el.dataset.evm); if(x){ x.month=el.value.replace('-','/'); saveVaultNow(); } });
+  v.querySelectorAll('[data-evt]').forEach(el => el.onchange = ()=>{ const x=state.events.find(a=>a.id===el.dataset.evt); if(x){ x.type=el.value; saveVaultNow(); } });
+  v.querySelectorAll('[data-eva]').forEach(el => el.onchange = ()=>{ const x=state.events.find(a=>a.id===el.dataset.eva); if(x){ x.active=el.checked; saveVaultNow(); } });
+  v.querySelectorAll('[data-evd]').forEach(el => el.onchange = ()=>{ const x=state.events.find(a=>a.id===el.dataset.evd); if(x){ x.done=el.checked; saveVaultNow(); } });
+
+  // Income
+  v.querySelectorAll('[data-inc]').forEach(el => el.onchange = ()=>{ state.income[el.dataset.inc]=num(el.value); saveVaultNow(); renderApp(); });
+  v.querySelectorAll('[data-stp]').forEach(el => el.onchange = ()=>{ const st=state.income.steps[num(el.dataset.stp)]; if(st){ st[el.dataset.k]=el.dataset.k==='label'?el.value:num(el.value); saveVaultNow(); renderApp(); } });
+
+  // Security & UI customization
+  v.querySelectorAll('[data-sec]').forEach(el => el.onchange = ()=>{ state.sec[el.dataset.sec]=num(el.value); saveVaultNow(); });
+  v.querySelectorAll('[data-secc]').forEach(el => el.onchange = ()=>{ state.sec[el.dataset.secc]=el.checked; saveVaultNow(); toast('セキュリティ設定を保存しました'); });
+  v.querySelectorAll('[data-sect]').forEach(el => el.onchange = ()=>{ state.sec[el.dataset.sect]=el.value; saveVaultNow(); });
+  v.querySelectorAll('[data-ui]').forEach(el => el.oninput = ()=>{ state.ui[el.dataset.ui]=num(el.value); applyUI(); scheduleSave(); });
+  v.querySelectorAll('[data-col]').forEach(el => el.oninput = ()=>{ state.ui.colors[el.dataset.col]=el.value; applyUI(); const t=v.querySelector(`[data-colt="${el.dataset.col}"]`); if(t) t.value=el.value; scheduleSave(); });
+  v.querySelectorAll('[data-colt]').forEach(el => el.onchange = ()=>{ if(hexOk(el.value)){ state.ui.colors[el.dataset.colt]=el.value; applyUI(); saveVaultNow(); renderApp(); } else toast('#RRGGBB形式で入力'); });
+  v.querySelectorAll('[data-ln]').forEach(el => el.oninput = ()=>{ const ln=state.ui.chart.lines[num(el.dataset.ln)]; ln[el.dataset.k]=el.dataset.k==='width'?num(el.value):el.value; scheduleSave(); });
+  v.querySelectorAll('[data-lns]').forEach(el => el.onchange = ()=>{ state.ui.chart.lines[num(el.dataset.lns)].dash=el.value; saveVaultNow(); });
+  v.querySelectorAll('[data-ch]').forEach(el => el.oninput = ()=>{ state.ui.chart[el.dataset.ch]=el.type==='range'?num(el.value):el.value; scheduleSave(); });
+  v.querySelectorAll('[data-cht]').forEach(el => el.onchange = ()=>{ state.ui.chart[el.dataset.cht]=el.value.trim(); saveVaultNow(); });
+  v.querySelectorAll('[data-chc]').forEach(el => el.onchange = ()=>{ state.ui.chart[el.dataset.chc]=el.checked; saveVaultNow(); });
+  v.querySelectorAll('[data-bar]').forEach(el => el.oninput = ()=>{ state.ui.chart.bars[num(el.dataset.bar)]=el.value; scheduleSave(); });
+  v.querySelectorAll('[data-lb]').forEach(el => el.onchange = ()=>{ state.labels[el.dataset.lb]=el.value; applyUI(); saveVaultNow(); });
+  v.querySelectorAll('[data-lba]').forEach(el => el.onchange = ()=>{ state.labels[el.dataset.lba][num(el.dataset.i)]=el.value; saveVaultNow(); if(el.dataset.lba==='tabs') renderApp(); });
+}
+
+function dlFile(name, text, mime='application/json'){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
+}
+async function verifyCurrentPw(){
+  const pw = prompt('確認のためマスターパスワードを入力してください');
+  if(!pw) return false;
+  const env = getEnv(); if(!env) return false;
+  try {
+    const kek = await derivePwKek(pw, b64d(env.pw.salt), num(env.iter));
+    await unwrapDek(env.pw, kek);
+    return true;
+  } catch { toast('パスワードが違います'); return false; }
+}
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]');
+  if(!el || !state) return;
+  const act = el.dataset.act;
+  if(act==='tab'){ tab=num(el.dataset.idx); renderApp(); window.scrollTo(0,0); }
+  else if(act==='sel-m'){ selIdx=num(el.dataset.idx); renderApp(); }
+  else if(act==='tog-s'){ const i=num(el.dataset.idx); visSeries[i]=!visSeries[i]; renderApp(); }
+  else if(act==='add-fixed'){ state.fixed.push({id:uid(),name:'新規項目',amount:0,keepAfterMove:true}); saveVaultNow(); renderApp(); }
+  else if(act==='del-fixed'){ state.fixed=state.fixed.filter(x=>x.id!==el.dataset.id); saveVaultNow(); renderApp(); }
+  else if(act==='add-inst'){ state.installments.push({id:uid(),name:'分割',amount:0,start:state.months[1]||state.months[0],end:state.months[Math.min(6,state.months.length-1)]}); saveVaultNow(); renderApp(); }
+  else if(act==='del-inst'){ state.installments=state.installments.filter(x=>x.id!==el.dataset.id); saveVaultNow(); renderApp(); }
+  else if(act==='add-ev'){ state.events.push({id:uid(),month:state.months[1]||state.months[0],name:'イベント',type:'out',amount:0,active:true,done:false}); saveVaultNow(); renderApp(); }
+  else if(act==='del-ev'){ state.events=state.events.filter(x=>x.id!==el.dataset.id); saveVaultNow(); renderApp(); }
+  else if(act==='add-step'){ state.income.steps.push({label:'追加区間',count:5,diff:3000}); saveVaultNow(); renderApp(); }
+  else if(act==='theme'){
+    const t = THEMES[el.dataset.id]; if(!t) return;
+    state.ui.theme = el.dataset.id; state.ui.colors = {...t.c};
+    state.ui.chart.lines.forEach((ln,i)=>ln.color=t.l[i]);
+    state.ui.chart.bars = [...t.b]; state.ui.chart.netLine = t.nl;
+    await saveVaultNow(); renderApp(); toast('テーマを適用しました');
+  }
+  else if(act==='rst-ui'){ state.ui = defaultUi(); await saveVaultNow(); renderApp(); toast('色を初期化しました'); }
+  else if(act==='rst-lbl'){ state.labels = defaultLabels(); await saveVaultNow(); renderApp(); toast('文言を初期化しました'); }
+  else if(act==='reg-pk'){
+    try {
+      const lbl = document.getElementById('pk-lbl').value;
+      const plat = document.getElementById('pk-plat').checked;
+      await registerPasskey(lbl, plat);
+      toast('指紋パスキーを登録しました！');
+      renderApp();
+    } catch(err){ toast(err.message || '登録失敗'); alert(err.message || 'パスキー登録に失敗しました'); }
+  }
+  else if(act==='del-pk'){
+    if(!confirm('このパスキー解除キーを削除しますか？（パスワード解除は引き続き使えます）')) return;
+    const env = getEnv(); env.passkeys = (env.passkeys||[]).filter(p=>p.id!==el.dataset.id); setEnv(env);
+    renderApp(); toast('パスキーを削除しました');
+  }
+  else if(act==='chg-pw'){
+    if(!(await verifyCurrentPw())) return;
+    const np = prompt('新しいマスターパスワード（8文字以上）');
+    if(!np || np.length < 8){ toast('8文字以上にしてください'); return; }
+    const np2 = prompt('確認のためもう一度入力してください');
+    if(np !== np2){ toast('一致しませんでした'); return; }
+    const rotate = confirm('データ暗号鍵（DEK）も完全に新しく入れ替えますか？\n※「OK」を押すと登録済みパスキーは一度解除され再登録が必要になります。「キャンセル」ならパスキーを維持したままパスワードだけ変更します。');
+    const env = getEnv();
+    if(rotate){
+      const { env: ne, dek } = await createVaultEnvelope(np, num(env.iter), state);
+      sessionDek = dek; setEnv(ne);
+      toast('パスワードと鍵を完全更新しました（パスキー要再登録）');
+    } else {
+      const pwSalt = rand(16), kek = await derivePwKek(np, pwSalt, num(env.iter));
+      const w = await wrapDek(sessionDek, kek);
+      env.pw = { salt:b64e(pwSalt), iv:w.iv, wrappedDek:w.wrappedDek };
+      setEnv(env);
+      toast('パスワードを変更しました');
+    }
+    renderApp();
+  }
+  else if(act==='exp-enc'){
+    const bp = prompt('バックアップ用の暗号化パスワード（8文字以上）');
+    if(!bp || bp.length < 8){ toast('8文字以上にしてください'); return; }
+    await saveVaultNow();
+    const bkp = await exportEncBackup(state, bp, num(getEnv()?.iter||600000));
+    dlFile(`vault-backup-${new Date().toISOString().slice(0,10)}.enc.json`, JSON.stringify(bkp));
+    toast('暗号化バックアップを保存しました');
+  }
+  else if(act==='exp-json'){
+    if(!confirm('平文のJSON（暗号化されていない生データ）を書き出します。本当に出力しますか？')) return;
+    if(!(await verifyCurrentPw())) return;
+    dlFile(`vault-plain-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(state, null, 2));
+  }
+  else if(act==='exp-csv'){
+    if(!confirm('平文のCSVを書き出します。本当に出力しますか？')) return;
+    if(!(await verifyCurrentPw())) return;
+    const calc = calcAll(state);
+    const lines = ['月,計画残高,実績残高,メモ'];
+    state.months.forEach((m,i)=>{
+      const a = state.actuals[m]||{};
+      const memo = String(a.memo||'').replace(/"/g,'""');
+      lines.push(`${m},${Math.round(calc.series[0].arr[i])},${a.balance??''},"${memo}"`);
+    });
+    dlFile(`vault-log-${new Date().toISOString().slice(0,10)}.csv`, '\uFEFF'+lines.join('\n'), 'text/csv;charset=utf-8');
+  }
+  else if(act==='wipe-all'){
+    if(prompt('全データを完全消去するには DELETE と入力してください') === 'DELETE'){
+      localStorage.removeItem(VAULT_KEY); localStorage.removeItem(LOCK_KEY); lockNow();
+    }
+  }
+});
+
+/* ========= Header Buttons, Shortcuts, Auto-lock & Privacy Curtain ========= */
+document.getElementById('btn-stealth').onclick = () => { stealth = !stealth; renderApp(); };
+document.getElementById('btn-lock').onclick = async () => { await saveVaultNow().catch(()=>{}); lockNow(); };
+
+['pointerdown','keydown','input','scroll'].forEach(ev => {
+  document.addEventListener(ev, ()=>{ lastActivity = Date.now(); }, { passive:true });
+});
+document.addEventListener('keydown', e => {
+  if((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase()==='l' && state){
+    e.preventDefault(); saveVaultNow().catch(()=>{}); lockNow();
+  }
+});
+window.addEventListener('blur', ()=>{
+  if(state && !authInProgress && state.sec.blurCurtain) document.getElementById('curtain').classList.remove('hidden');
+});
+window.addEventListener('focus', ()=>{
+  document.getElementById('curtain').classList.add('hidden');
+});
+document.addEventListener('visibilitychange', ()=>{
+  if(!state || authInProgress) return;
+  if(document.hidden){
+    hiddenAt = Date.now();
+    if(state.sec.blurCurtain) document.getElementById('curtain').classList.remove('hidden');
+    saveVaultNow().catch(()=>{});
+  } else {
+    document.getElementById('curtain').classList.add('hidden');
+    const sec = num(state.sec.tabLockSec);
+    if(sec === 0 || (sec > 0 && hiddenAt && (Date.now()-hiddenAt) >= sec*1000)) lockNow();
+    hiddenAt = 0;
+  }
+});
+tickTimer = setInterval(()=>{
+  if(!state || authInProgress) return;
+  const lim = num(state.sec.autoLockMin);
+  if(lim > 0 && Date.now() - lastActivity >= lim*60*1000) lockNow();
+}, 1000);
+
+/* ========= Service Worker & Boot ========= */
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+renderGate();
+})();
+</script>
+</body>
+</html>
